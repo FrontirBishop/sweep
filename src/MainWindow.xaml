@@ -1,0 +1,433 @@
+<Window x:Class="Sweep.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Sweep" Width="1000" Height="740" MinWidth="780" MinHeight="540"
+        WindowStartupLocation="CenterScreen" Icon="sweep.ico">
+    <Grid x:Name="Root">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Header: name, promise, C: drive meter -->
+        <Grid Margin="24,20,24,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="300" />
+            </Grid.ColumnDefinitions>
+            <Border Width="46" Height="46" CornerRadius="12" VerticalAlignment="Center">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#34D399" Offset="0" />
+                        <GradientStop Color="#0E7490" Offset="1" />
+                    </LinearGradientBrush>
+                </Border.Background>
+                <TextBlock Style="{StaticResource Glyph}" Text="&#xEA99;" FontSize="25" Foreground="White"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,2,0,0" />
+            </Border>
+            <StackPanel Grid.Column="1" Margin="14,0,16,0" VerticalAlignment="Center">
+                <TextBlock Text="Sweep" FontSize="24" FontWeight="SemiBold" />
+                <TextBlock Style="{StaticResource Muted}" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                           Text="Cleans junk, moves big folders, trims startup, updates apps. Free, no ads, no background service." />
+            </StackPanel>
+            <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                <Grid>
+                    <TextBlock x:Name="DriveText" FontSize="13" />
+                    <TextBlock x:Name="FreedText" HorizontalAlignment="Right" FontSize="13" FontWeight="SemiBold"
+                               Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
+                </Grid>
+                <ProgressBar x:Name="DriveBar" Height="6" Margin="0,8,0,0" Maximum="100" />
+            </StackPanel>
+        </Grid>
+
+        <TabControl x:Name="Tabs" Grid.Row="1" Margin="16,0,16,0" SelectionChanged="Tabs_SelectionChanged">
+            <TabControl.Resources>
+                <Style TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
+                    <Setter Property="FontSize" Value="15" />
+                    <Setter Property="Padding" Value="16,8" />
+                </Style>
+            </TabControl.Resources>
+
+            <!-- CLEAN -->
+            <TabItem x:Name="CleanTab" Header="Clean">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <ScrollViewer x:Name="CleanScroll" VerticalScrollBarVisibility="Auto" Padding="0,12,10,6">
+                        <ItemsControl x:Name="CleanGroups">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,0,0,12">
+                                        <TextBlock Text="{Binding Name}" Style="{StaticResource GroupHeader}" />
+                                        <ItemsControl ItemsSource="{Binding Rows}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Style="{StaticResource Card}">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <CheckBox IsChecked="{Binding IsChecked}" VerticalAlignment="Center" MinWidth="0" Padding="0" Margin="0,0,10,0" />
+                                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                                <StackPanel Orientation="Horizontal">
+                                                                    <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" />
+                                                                    <TextBlock Style="{StaticResource Glyph}" Text="&#xEA18;" FontSize="12" Margin="8,3,0,0"
+                                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                               Visibility="{Binding AdminVisibility}"
+                                                                               ToolTip="Needs admin rights. Windows asks once when you clean." />
+                                                                </StackPanel>
+                                                                <TextBlock Text="{Binding Description}" Style="{StaticResource Muted}" Margin="0,2,0,0" />
+                                                                <TextBlock Text="{Binding Status}" Foreground="{Binding StatusBrush}" FontSize="12" Margin="0,4,0,0"
+                                                                           TextWrapping="Wrap" Visibility="{Binding StatusVisibility}" />
+                                                                <Button Content="{Binding CloseText}" Visibility="{Binding CloseVisibility}" Click="CloseAndClean_Click"
+                                                                        HorizontalAlignment="Left" Margin="0,8,0,2" Padding="12,4" FontSize="12"
+                                                                        ToolTip="Closes the app, cleans, then opens it again" />
+                                                            </StackPanel>
+                                                            <TextBlock Grid.Column="2" Text="{Binding SizeText}" FontSize="16" FontWeight="SemiBold"
+                                                                       VerticalAlignment="Center" TextAlignment="Right" MinWidth="86" Margin="16,0,0,0" />
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+
+                    <Border Grid.Row="1" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="2,14,2,16">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock x:Name="CleanSummary" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <CheckBox x:Name="WeeklyBox" Margin="0,6,0,0" Click="WeeklyBox_Click"
+                                          Content="Also clean the ticked items every Sunday at noon, quietly (admin items are skipped)" />
+                            </StackPanel>
+                            <Button x:Name="ScanButton" Grid.Column="1" Content="Scan again" Click="Scan_Click" Margin="12,0,8,0" MinWidth="110" Padding="14,7" />
+                            <Button x:Name="CleanButton" Grid.Column="2" Content="Clean" Click="Clean_Click" MinWidth="130" Padding="14,7"
+                                    Style="{DynamicResource AccentButtonStyle}" />
+                        </Grid>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- STORAGE: free up a set amount, move things to another drive, fix shortcuts -->
+            <TabItem x:Name="StorageTab" Header="Storage">
+                <ScrollViewer x:Name="StorageScroll" VerticalScrollBarVisibility="Auto" Padding="0,12,10,6">
+                    <StackPanel>
+                        <ItemsControl x:Name="DriveCards" Margin="0,0,0,6">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Card}" Width="300" Margin="0,0,10,8">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Style="{StaticResource Glyph}" Text="&#xEDA2;" FontSize="16" Margin="0,2,8,0" />
+                                                <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" />
+                                            </StackPanel>
+                                            <ProgressBar Value="{Binding Percent, Mode=OneWay}" Maximum="100" Height="6" Margin="0,10,0,6" />
+                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource Muted}" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Border Style="{StaticResource Card}" Padding="18,16">
+                            <StackPanel>
+                                <TextBlock Text="Free up a set amount of space" FontSize="17" FontWeight="SemiBold" />
+                                <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,0" FontSize="13"
+                                           Text="Say how much room you need. Sweep cleans junk first, then moves big folders to another drive. Everything keeps working, and moves can be undone." />
+                                <WrapPanel Margin="0,14,0,0">
+                                    <TextBlock Text="Get back" VerticalAlignment="Center" FontSize="14" Margin="0,0,8,0" />
+                                    <TextBox x:Name="GoalBox" Width="80" Text="20" FontSize="14" VerticalContentAlignment="Center" />
+                                    <TextBlock Text="GB on" VerticalAlignment="Center" FontSize="14" Margin="8,0,8,0" />
+                                    <ComboBox x:Name="SourceBox" MinWidth="90" SelectionChanged="SourceBox_SelectionChanged" />
+                                    <TextBlock Text="by moving things to" VerticalAlignment="Center" FontSize="14" Margin="8,0,8,0" />
+                                    <ComboBox x:Name="TargetBox" MinWidth="90" />
+                                    <Button x:Name="PlanButton" Content="Make a plan" Click="Plan_Click" Margin="14,0,0,0" Padding="16,7"
+                                            Style="{DynamicResource AccentButtonStyle}" />
+                                </WrapPanel>
+                                <TextBlock x:Name="PlanSummary" Margin="0,12,0,0" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <ItemsControl x:Name="PlanList" Margin="0,8,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,4">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanTick}" VerticalAlignment="Center" MinWidth="0" Padding="0" Margin="0,0,10,0" />
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" />
+                                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Muted}" />
+                                                    <TextBlock Text="{Binding Status}" Foreground="{Binding StatusBrush}" FontSize="12" TextWrapping="Wrap" Visibility="{Binding StatusVisibility}" />
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="2" Text="{Binding SizeText}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="16,0,0,0" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Button x:Name="DoPlanButton" Content="Do it" Click="DoPlan_Click" HorizontalAlignment="Left" Margin="0,12,0,0" Padding="22,7"
+                                        Style="{DynamicResource AccentButtonStyle}" Visibility="Collapsed" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="Move to another drive" Style="{StaticResource GroupHeader}" Margin="2,18,0,4" />
+                        <TextBlock x:Name="MoveSummary" Style="{StaticResource Muted}" FontSize="13" Margin="2,0,0,10" />
+                        <ItemsControl x:Name="MoveList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Card}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" />
+                                                    <TextBlock Text="{Binding KindText}" Style="{StaticResource Muted}" Margin="10,2,0,0" />
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding Detail}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                                <TextBlock Text="{Binding Blocked}" FontSize="12" Foreground="{DynamicResource SystemFillColorCautionBrush}" TextWrapping="Wrap"
+                                                           Visibility="{Binding BlockedVisibility}" Margin="0,3,0,0" />
+                                                <TextBlock Text="{Binding Status}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"
+                                                           Visibility="{Binding StatusVisibility}" Margin="0,3,0,0" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1" Text="{Binding SizeText}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="16,0" />
+                                            <Button Grid.Column="2" Content="{Binding ButtonText}" IsEnabled="{Binding ButtonEnabled}" Click="MoveRow_Click" MinWidth="100" Padding="12,6" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Text="Shortcuts" Style="{StaticResource GroupHeader}" Margin="2,18,0,4" />
+                        <Border Style="{StaticResource Card}" Padding="18,14">
+                            <StackPanel>
+                                <TextBlock x:Name="ShortcutSummary" FontSize="14" TextWrapping="Wrap" />
+                                <ItemsControl x:Name="BrokenList" Margin="0,8,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="0,4">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                                <TextBlock Text="{Binding Target, StringFormat='Points to {0}, which is gone'}" Style="{StaticResource Muted}" />
+                                                <StackPanel Orientation="Horizontal" Margin="0,4,0,0" Visibility="{Binding SuggestionVisibility}">
+                                                    <TextBlock Text="{Binding Suggestion, StringFormat='A file with that name is at {0}'}" Style="{StaticResource Muted}"
+                                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="640" />
+                                                    <Button Content="Point it here" Click="PointHere_Click" Padding="10,3" FontSize="12" Margin="10,0,0,0" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <Button x:Name="CheckShortcutsButton" Content="Check again" Click="CheckShortcuts_Click" Padding="14,6" />
+                                    <Button x:Name="RecycleBrokenButton" Content="Move broken ones to the Recycle Bin" Click="RecycleBroken_Click" Padding="14,6" Margin="8,0,0,0" Visibility="Collapsed" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- SPACE: what is using the disk -->
+            <TabItem x:Name="SpaceTab" Header="Space">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid Margin="2,14,10,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ComboBox x:Name="DriveBox" MinWidth="120" VerticalAlignment="Center" SelectionChanged="DriveBox_SelectionChanged" />
+                        <TextBlock x:Name="SpaceSummary" Grid.Column="1" Margin="14,0,12,0" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="13" />
+                        <RadioButton x:Name="FoldersView" Grid.Column="2" Content="Folders" IsChecked="True" Checked="SpaceView_Checked" Margin="0,0,8,0" VerticalAlignment="Center" />
+                        <RadioButton x:Name="FilesView" Grid.Column="3" Content="Largest files" Checked="SpaceView_Checked" Margin="0,0,12,0" VerticalAlignment="Center" />
+                        <Button x:Name="SpaceScanButton" Grid.Column="4" Content="Scan again" Click="SpaceScan_Click" Padding="14,7" />
+                    </Grid>
+                    <Grid Grid.Row="1" Margin="2,0,10,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="UpButton" Click="Up_Click" Padding="10,5" ToolTip="Up one folder">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE74A;" FontSize="14" />
+                        </Button>
+                        <TextBlock x:Name="SpacePath" Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                    <ListBox x:Name="SpaceList" Grid.Row="2" Margin="0,0,10,8" MouseDoubleClick="SpaceList_MouseDoubleClick" KeyDown="SpaceList_KeyDown"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" Background="Transparent" BorderThickness="0">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="Padding" Value="10,6" />
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="28" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="170" />
+                                        <ColumnDefinition Width="90" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource Glyph}" Text="{Binding Glyph}" FontSize="16" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                        <TextBlock Text="{Binding Name}" FontSize="14" TextTrimming="CharacterEllipsis" ToolTip="{Binding FullPath}" />
+                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                    </StackPanel>
+                                    <Grid Grid.Column="2" VerticalAlignment="Center">
+                                        <ProgressBar Value="{Binding Percent, Mode=OneWay}" Maximum="100" Height="6" />
+                                    </Grid>
+                                    <StackPanel Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                        <TextBlock Text="{Binding SizeText}" FontSize="14" FontWeight="SemiBold" TextAlignment="Right" />
+                                        <TextBlock Text="{Binding PercentText}" Style="{StaticResource Muted}" TextAlignment="Right" />
+                                    </StackPanel>
+                                    <Button Grid.Column="4" Margin="12,0,0,0" Padding="8,4" Click="ShowInExplorer_Click" Visibility="{Binding OpenVisibility}"
+                                            ToolTip="Show in File Explorer">
+                                        <TextBlock Style="{StaticResource Glyph}" Text="&#xEC50;" FontSize="14" />
+                                    </Button>
+                                    <Button Grid.Column="5" Margin="6,0,0,0" Padding="8,4" Click="Drill_Click" Visibility="{Binding DrillVisibility}"
+                                            ToolTip="Look inside">
+                                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE76C;" FontSize="14" />
+                                    </Button>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </TabItem>
+
+            <!-- STARTUP -->
+            <TabItem x:Name="StartupTab" Header="Startup">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid Margin="2,14,10,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="StartupSummary" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="13" />
+                        <Button Grid.Column="1" Click="Uninstall_Click" Margin="16,0,0,0" Padding="14,7"
+                                Content="Uninstall apps" ToolTip="Opens Windows' own Installed apps page" />
+                    </Grid>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,10,6">
+                        <ItemsControl x:Name="StartupList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Card}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid Width="28" Height="28" Margin="0,0,14,0" VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource Glyph}" Text="&#xECAA;" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" Visibility="{Binding IconFallbackVisibility}" />
+                                                <Image Source="{Binding Icon}" />
+                                            </Grid>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" />
+                                                    <TextBlock Text="{Binding Source}" Style="{StaticResource Muted}" Margin="10,2,0,0" />
+                                                    <TextBlock Style="{StaticResource Glyph}" Text="&#xEA18;" FontSize="12" Margin="6,3,0,0"
+                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Visibility="{Binding AdminVisibility}"
+                                                               ToolTip="Needs admin rights. Windows asks when you switch it." />
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding Publisher}" Style="{StaticResource Muted}" Margin="0,2,0,0" />
+                                                <TextBlock Text="{Binding Command}" Style="{StaticResource Muted}" Opacity="0.75" TextWrapping="NoWrap"
+                                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Command}" />
+                                            </StackPanel>
+                                            <CheckBox Grid.Column="2" Style="{StaticResource Switch}" IsChecked="{Binding Enabled, Mode=OneWay}"
+                                                      Click="StartupSwitch_Click" VerticalAlignment="Center" Margin="16,0,0,0" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+
+            <!-- UPDATES -->
+            <TabItem x:Name="UpdatesTab" Header="Updates">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid Margin="2,14,10,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="UpdatesSummary" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="13" />
+                        <Button x:Name="SelectAllButton" Grid.Column="1" Content="Tick all" Click="SelectAll_Click" Margin="12,0,0,0" Padding="14,7" />
+                        <Button x:Name="CheckUpdatesButton" Grid.Column="2" Content="Check again" Click="CheckUpdates_Click" Margin="8,0,0,0" Padding="14,7" />
+                        <Button x:Name="UpdateButton" Grid.Column="3" Content="Update ticked" Click="UpdateSelected_Click" Margin="8,0,0,0" Padding="14,7"
+                                Style="{DynamicResource AccentButtonStyle}" />
+                    </Grid>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,10,6">
+                        <ItemsControl x:Name="UpdateList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Card}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanTick}" VerticalAlignment="Center" MinWidth="0" Padding="0" Margin="0,0,10,0" />
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Detail}" Style="{StaticResource Muted}" Margin="0,2,0,0" />
+                                                <TextBlock Text="{Binding Status}" Foreground="{Binding StatusBrush}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"
+                                                           Visibility="{Binding StatusVisibility}" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="2" Text="{Binding Versions}" FontSize="13" VerticalAlignment="Center" Margin="16,0,0,0" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</Window>

@@ -1,0 +1,44 @@
+name: test
+
+# Builds Sweep, runs its safety self-test, and renders every tab with the example data.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build
+        shell: pwsh
+        run: ./build.ps1
+
+      - name: Self-test
+        shell: pwsh
+        # Sweep.exe is a windowed program, so start it and wait for its exit code.
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'sweep-selftest'
+          $p = Start-Process ./app/Sweep.exe -ArgumentList '--selftest', "`"$dir`"" -PassThru -Wait
+          Get-Content (Join-Path $dir 'selftest.txt') -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { throw "The self-test failed (exit code $($p.ExitCode))." }
+
+      - name: Render every tab (demo data)
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'sweep-demo'
+          $p = Start-Process ./app/Sweep.exe -ArgumentList '--demo', "`"$dir`"", 'dark' -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw 'The demo render did not finish in 3 minutes.' }
+          $png = @(Get-ChildItem $dir -Filter *.png)
+          "$($png.Count) pictures"
+          if ($png.Count -lt 10) { throw "Expected 10 pictures, got $($png.Count)." }

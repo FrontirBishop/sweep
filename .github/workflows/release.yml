@@ -1,0 +1,132 @@
+name: Release
+
+# A v* tag (e.g. v1.0.0) builds both versions of Sweep from that tag, runs the self-test on each, and makes a GitHub
+# release with the changelog, the two programs and their SHA-256 checksums.
+# The tag is the version (v1.2.3 = 1.2.3), and CHANGELOG.md must have a "## <version>" section in plain words.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to build and release again, e.g. v1.0.0'
+        required: true
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Version
+        id: ver
+        shell: pwsh
+        run: |
+          $tag = $env:TAG
+          if ($tag -notmatch '^v(\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?)$') { throw "Tag $tag isn't a version like v1.0.0." }
+          $version = $Matches[1]
+          $text = Get-Content CHANGELOG.md -Raw
+          $m = [regex]::Match($text, "(?ms)^## $([regex]::Escape($version))\b[^\n]*\n(.*?)(?=^## |\z)")
+          if (-not $m.Success -or -not $m.Groups[1].Value.Trim()) { throw "CHANGELOG.md has no '## $version' section." }
+          New-Item -ItemType Directory -Force out | Out-Null
+          $m.Groups[1].Value.Trim() | Set-Content -Encoding utf8 out/changes.md
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "Sweep $version"
+
+      - name: Build
+        shell: pwsh
+        run: ./build.ps1 -Portable -Version $env:VERSION
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+
+      - name: Self-test both builds
+        shell: pwsh
+        run: |
+          foreach ($exe in 'app/Sweep.exe', 'dist/Sweep-portable.exe') {
+            $dir = Join-Path $env:RUNNER_TEMP "$([IO.Path]::GetFileNameWithoutExtension($exe))-sweep-selftest"
+            $p = Start-Process $exe -ArgumentList '--selftest', "`"$dir`"" -PassThru -Wait
+            "== $exe"; Get-Content (Join-Path $dir 'selftest.txt') -ErrorAction SilentlyContinue
+            if ($p.ExitCode -ne 0) { throw "The self-test failed for $exe (exit code $($p.ExitCode))." }
+          }
+
+      - name: Package
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          Copy-Item app/Sweep.exe, dist/Sweep-portable.exe out/
+          foreach ($f in 'out/Sweep.exe', 'out/Sweep-portable.exe') {
+            $v = (Get-Item $f).VersionInfo.ProductVersion
+            if (-not $v.StartsWith($env:VERSION)) { throw "$f is version $v, not $env:VERSION" }
+          }
+          $sums = Get-ChildItem out/*.exe | ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" }
+          $sums | Set-Content -Encoding ascii out/SHA256SUMS.txt
+          $notes = @(
+            (Get-Content out/changes.md -Raw).Trim()
+            ''
+            '**Which file?** `Sweep-portable.exe` runs on any 64-bit Windows 10 or 11 PC with nothing installed. `Sweep.exe` is much smaller but needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64).'
+            ''
+            'Sweep is not code-signed yet, so Windows may show "Windows protected your PC" the first time: press **More info**, then **Run anyway**. Both files were built from this tag by GitHub Actions and passed the self-test.'
+            ''
+            'SHA-256:'
+            '```'
+            $sums
+            '```'
+          ) -join "`n"
+          $notes | Set-Content -Encoding utf8 out/release-notes.md
+          Get-Item out/*.exe, out/SHA256SUMS.txt | Select-Object Name, Length
+
+      - name: GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          $files = @('out/Sweep-portable.exe', 'out/Sweep.exe', 'out/SHA256SUMS.txt')
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:TAG @files --clobber
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            gh release edit $env:TAG --notes-file out/release-notes.md
+            "Replaced the files on the existing $env:TAG release."
+          } else {
+            gh release create $env:TAG @files --title "Sweep $env:VERSION" --notes-file out/release-notes.md --verify-tag
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+
+      - name: Clean up past releases
+        # Past releases lose their files; their notes and tags stay (to rebuild one, run this workflow on the old tag).
+        # This release's files, drafts and newer pre-releases stay.
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          THIS_TAG: ${{ env.TAG }}
+        run: |
+          repo="$GITHUB_REPOSITORY"
+          latest=$(gh api "repos/$repo/releases/latest" --jq '.tag_name + " " + .created_at') || exit 0
+          latest_tag=${latest% *}
+          latest_at=${latest#* }
+          echo "Keeping the files of $latest_tag and $THIS_TAG, drafts and newer pre-releases."
+          gh api --paginate "repos/$repo/releases?per_page=100" --jq ".[] | select((.draft | not) and .created_at < \"$latest_at\" and .tag_name != \"$THIS_TAG\") | .tag_name as \$t | .assets[] | \"\(.id) \(\$t) \(.name)\"" |
+            while read -r id tag name; do
+              if gh api -X DELETE "repos/$repo/releases/assets/$id" > /dev/null; then echo "Removed $name from $tag"; else echo "::warning::Couldn't remove $name from $tag"; fi
+            done

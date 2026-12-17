@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sweep: a free Windows cleaner with no ads, no upsells and no background service</title>
+<meta name="description" content="Sweep cleans junk, frees a set amount of space by moving big folders to another drive, fixes shortcuts, trims startup and updates apps. Free and open source (MIT) for Windows.">
+<link rel="icon" href="images/icon.png">
+<style>
+*{box-sizing:border-box}
+html{background:#111315;color:#eef1f4;font:16px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:76px;scrollbar-color:#3a4049 #111315}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0}
+::selection{background:#0e7490;color:#ffffff}
+a{color:#5eead4;text-underline-offset:3px;text-decoration-thickness:1px}
+a:hover{color:#99f6e4}
+:focus-visible{outline:2px solid #5eead4;outline-offset:2px}
+h1,h2,h3{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;line-height:1.15;color:#f7f9fa;text-wrap:balance}
+h2{font-size:2rem;font-weight:650;letter-spacing:-0.015em;margin:0 0 .6rem}
+h3{font-size:1.15rem;font-weight:600;margin:1.6rem 0 .5rem}
+p{margin:0 0 1rem}
+code,kbd{font-family:"Cascadia Mono",Consolas,"SFMono-Regular",Menlo,monospace;font-size:.9em;background:#1c2025;border:1px solid #2a2f36;border-radius:5px;padding:.08em .38em;color:#e6edf3}
+pre{background:#16191d;border:1px solid #2a2f36;border-radius:8px;padding:14px 16px;overflow:auto;line-height:1.5;margin:0 0 1rem}
+pre code{background:none;border:0;padding:0;font-size:.88rem}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+.narrow{max-width:760px}
+.muted{color:#a9b1bb}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:20;background:#111315;border-bottom:1px solid #23272d}
+.top .wrap{display:flex;align-items:center;gap:20px;height:60px}
+.brand{display:flex;align-items:center;gap:10px;color:#f7f9fa;text-decoration:none;font-weight:600;font-size:1.05rem}
+.brand img{width:28px;height:28px}
+.top nav{display:flex;gap:4px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+.top nav a{color:#c9d1d9;text-decoration:none;padding:6px 10px;border-radius:6px;font-size:.93rem;white-space:nowrap}
+.top nav a:hover{background:#1c2025;color:#ffffff}
+
+/* intro */
+.intro{padding-top:64px;padding-bottom:36px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:48px;align-items:end}
+.intro h1{font-size:clamp(2.4rem,5.2vw,3.7rem);font-weight:680;letter-spacing:-0.025em;margin:0 0 1.1rem}
+.intro .lead{font-size:1.2rem;color:#d4dae0;max-width:36ch}
+.facts{list-style:none;margin:0;padding:0;border-top:1px solid #2a2f36}
+.facts li{display:flex;gap:14px;padding:13px 0;border-bottom:1px solid #2a2f36;color:#d4dae0}
+.facts b{color:#f7f9fa;font-weight:600;min-width:7.5em}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:1.6rem}
+.btn{display:inline-flex;align-items:center;gap:8px;border-radius:8px;padding:11px 18px;font:600 .98rem/1.2 inherit;text-decoration:none;border:1px solid transparent;cursor:pointer}
+.btn svg{width:18px;height:18px;flex:none}
+.btn.primary{background:#2dd4bf;color:#04201c}
+.btn.primary:hover{background:#5eead4;color:#04201c}
+.btn.ghost{background:#1a1d21;border-color:#363c44;color:#eef1f4}
+.btn.ghost:hover{background:#22262b;color:#ffffff}
+.small{font-size:.9rem;color:#a9b1bb;margin-top:.8rem}
+
+section{padding:56px 0;border-top:1px solid #1f2328}
+section > .wrap > p.sub{color:#a9b1bb;max-width:68ch;margin-bottom:1.6rem}
+
+/* ---------------- the Sweep window replica ---------------- */
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px;align-items:start}
+.note{display:flex;gap:10px;align-items:flex-start;background:#15292a;border:1px solid #1f4a48;color:#cdeeea;border-radius:8px;padding:10px 14px;font-size:.92rem;margin-bottom:16px}
+.note svg{width:18px;height:18px;flex:none;margin-top:2px;color:#5eead4}
+.win{background:#202020;color:#ffffff;border:1px solid #3a3a3a;border-radius:10px;overflow:hidden;box-shadow:0 30px 70px -28px rgba(0,0,0,.85),0 3px 10px rgba(0,0,0,.45);font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;font-size:14px;line-height:1.4}
+.titlebar{display:flex;align-items:center;height:32px;padding-left:12px;font-size:12px;color:#c8c8c8;gap:8px;background:#1c1c1c}
+.titlebar img{width:16px;height:16px}
+.titlebar .ctl{margin-left:auto;display:flex}
+.titlebar .ctl span{width:46px;height:32px;display:grid;place-items:center;color:#c8c8c8}
+.titlebar .ctl svg{width:10px;height:10px}
+.apphead{display:flex;align-items:center;gap:14px;padding:16px 22px 10px}
+.apphead img{width:46px;height:46px}
+.apphead .t{font-size:24px;font-weight:600;line-height:1.1}
+.apphead .s{font-size:13px;color:#c8c8c8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.apphead .titles{min-width:0;flex:1}
+.drivebox{width:300px;flex:none}
+.drivebox .row{display:flex;justify-content:space-between;font-size:13px}
+.drivebox .freed{font-weight:600;color:#6ccb5f}
+.bar{height:4px;background:#5a5a5a;border-radius:2px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:#5fd4c6;border-radius:2px}
+.tabs{display:flex;gap:2px;padding:0 16px;overflow-x:auto;scrollbar-width:none}
+.tabs button{background:none;border:0;color:#d6d6d6;font:inherit;font-size:15px;padding:10px 20px 12px;border-radius:8px 8px 0 0;cursor:pointer;white-space:nowrap}
+.tabs button:hover{color:#ffffff;background:#262626}
+.tabs button[aria-selected="true"]{background:#2b2b2b;color:#ffffff}
+.panel{background:#202020;height:560px;display:flex;flex-direction:column;border-top:1px solid #2b2b2b}
+.scroll{flex:1;overflow:auto;padding:14px 18px 18px;scrollbar-color:#5a5a5a #202020}
+.foot{border-top:1px solid #2f2f2f;padding:12px 18px;display:flex;gap:16px;align-items:center;background:#202020}
+.foot .sum{font-weight:600}
+.fl{flex:1;min-width:0}
+.grp{font-size:13px;color:#c8c8c8;font-weight:600;margin:14px 0 6px}
+.grp:first-child{margin-top:2px}
+.card{background:#2b2b2b;border:1px solid #1d1d1d;border-radius:6px;padding:11px 16px;margin-bottom:4px}
+.item{display:flex;gap:14px;align-items:flex-start}
+.item .body{flex:1;min-width:0}
+.item .name{font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.item .name .kind{font-weight:400;font-size:12px;color:#c8c8c8}
+.item .desc{font-size:12px;color:#c8c8c8;overflow-wrap:anywhere}
+.item .size{font-weight:600;white-space:nowrap;min-width:64px;text-align:right;align-self:center;font-variant-numeric:tabular-nums}
+.status{font-size:12px;margin-top:3px}
+.warn{color:#fce100}.good{color:#6ccb5f}.bad{color:#ff99a4}.neutral{color:#c8c8c8}
+.shield{width:13px;height:13px;color:#c8c8c8}
+.wbtn{background:#373737;border:1px solid #303030;border-bottom-color:#262626;color:#ffffff;font:inherit;font-size:14px;padding:5px 14px;border-radius:5px;cursor:pointer;white-space:nowrap}
+.wbtn:hover{background:#3d3d3d}
+.wbtn:disabled{color:#787878;background:#2f2f2f;cursor:default}
+.wbtn.acc{background:#5fd4c6;border-color:#5fd4c6;color:#0b1f1e}
+.wbtn.acc:hover{background:#7fe0d4}
+.wbtn.acc:disabled{background:#3c3c3c;border-color:#3c3c3c;color:#8a8a8a}
+.wbtn.sm{font-size:12px;padding:3px 10px;margin-top:6px}
+.wbtn.mv{min-width:100px;align-self:center}
+input.cb{appearance:none;-webkit-appearance:none;width:20px;height:20px;border:1px solid #9d9d9d;border-radius:4px;background:#272727;margin:2px 0 0;flex:none;cursor:pointer;display:grid;place-items:center}
+input.cb:checked{background:#5fd4c6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%230b1f1e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px no-repeat;border-color:#5fd4c6}
+input.cb:disabled{opacity:.45;cursor:default}
+.wkly{display:flex;align-items:center;gap:8px;font-size:13px;color:#d6d6d6;cursor:pointer}
+.drives{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.drv{background:#2b2b2b;border:1px solid #1d1d1d;border-radius:6px;padding:12px 14px;width:290px;max-width:100%}
+.drv .n{font-weight:600;display:flex;gap:8px;align-items:center}
+.drv .n svg{width:16px;height:16px;color:#c8c8c8}
+.drv .d{font-size:12px;color:#c8c8c8;margin-top:6px}
+.plan h4{font-size:17px;font-weight:600;margin:0 0 2px}
+.planrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0}
+.planrow input[type=text],.planrow select,.spacebar select{background:#2d2d2d;border:1px solid #3c3c3c;border-bottom-color:#8a8a8a;color:#ffffff;border-radius:5px;font:inherit;padding:6px 10px}
+.planrow input[type=text]{width:72px}
+.planrow select{min-width:76px}
+.plansum{font-weight:600;margin:4px 0 8px}
+.step{display:flex;gap:12px;align-items:flex-start;padding:6px 0}
+.step .body{flex:1;min-width:0}
+.run{margin-top:6px}
+.phases{list-style:none;margin:6px 0 0;padding:0;font-size:12px}
+.phases li{display:flex;gap:8px;align-items:center;color:#9d9d9d;padding:1px 0}
+.phases li svg{width:13px;height:13px;flex:none}
+.phases li.done{color:#c8c8c8}
+.phases li.done svg{color:#6ccb5f}
+.phases li.now{color:#ffffff;font-weight:600}
+.phases li.now svg{color:#5fd4c6}
+.pbar{height:3px;background:#4a4a4a;border-radius:2px;overflow:hidden;margin:6px 0 2px;max-width:420px}
+.pbar i{display:block;height:100%;background:#5fd4c6;width:0}
+.sect{font-size:13px;color:#c8c8c8;font-weight:600;margin:18px 0 4px}
+.sectp{font-size:13px;color:#d6d6d6;margin:0 0 8px}
+.spacebar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.spacebar .ssum{flex:1;font-size:13px;min-width:220px}
+.radio{display:flex;align-items:center;gap:7px;cursor:pointer;font-size:14px}
+.radio input{appearance:none;-webkit-appearance:none;width:20px;height:20px;border:1px solid #9d9d9d;border-radius:50%;margin:0;background:#272727;cursor:pointer}
+.radio input:checked{border:6px solid #5fd4c6;background:#0b1f1e}
+.pathbar{display:flex;align-items:center;gap:10px;margin:4px 0 8px;font-weight:600}
+.ibtn{background:#2d2d2d;border:1px solid #303030;color:#ffffff;width:32px;height:28px;border-radius:5px;display:grid;place-items:center;cursor:pointer}
+.ibtn:hover{background:#373737}
+.ibtn:disabled{color:#6b6b6b;cursor:default}
+.ibtn svg{width:14px;height:14px}
+.srow{display:grid;grid-template-columns:24px minmax(0,1fr) 170px 84px 72px;gap:12px;align-items:center;padding:7px 10px;border-radius:5px}
+.srow:hover{background:#262626}
+.srow svg.ic{width:18px;height:18px;color:#d6d6d6}
+.srow .nm{min-width:0}
+.srow .nm div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srow .nm small{color:#c8c8c8;font-size:12px}
+.srow .sz{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2}
+.srow .sz small{display:block;font-weight:400;color:#c8c8c8;font-size:12px}
+.srow .bt{display:flex;gap:6px;justify-content:flex-end}
+.srow .bar{margin:0}
+.toggle{appearance:none;-webkit-appearance:none;width:40px;height:20px;border-radius:10px;border:1px solid #9d9d9d;background:#272727;position:relative;cursor:pointer;flex:none;align-self:center;margin:0}
+.toggle::after{content:"";position:absolute;top:3px;left:4px;width:12px;height:12px;border-radius:50%;background:#d0d0d0;transition:left .12s ease-out}
+.toggle:checked{background:#5fd4c6;border-color:#5fd4c6}
+.toggle:checked::after{left:22px;background:#0b1f1e}
+.appic{width:28px;height:28px;color:#c8c8c8;flex:none;margin-top:2px}
+.toast{font-size:12px;color:#c8c8c8;margin-top:4px;min-height:1em}
+.ver{font-size:12px;white-space:nowrap;align-self:center;font-variant-numeric:tabular-nums}
+.side h3{margin-top:0}
+.side ul{margin:0;padding-left:1.1em;color:#d4dae0}
+.side li{margin-bottom:.55rem}
+.side .reset{margin-top:14px}
+
+/* tables, rules, faq */
+.rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px}
+.rules h3{border-bottom:1px solid #2a2f36;padding-bottom:6px}
+.rules ul{margin:0 0 .5rem;padding-left:1.1em;color:#d4dae0}
+.rules li{margin-bottom:.45rem}
+table{width:100%;border-collapse:collapse;font-size:.95rem}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #2a2f36;vertical-align:top}
+thead th{color:#a9b1bb;font-weight:600;font-size:.85rem;border-bottom-color:#3a4049}
+tbody th{font-weight:500;color:#eef1f4}
+.tscroll{overflow-x:auto}
+.pill{display:inline-block;font-size:.8rem;font-weight:600;padding:1px 9px;border-radius:999px;white-space:nowrap}
+.p-yes{background:#123a2c;color:#86efac}
+.p-no{background:#2a1d20;color:#fda4af}
+.p-paid{background:#3a2d10;color:#fcd34d}
+.p-part{background:#1e2a3a;color:#93c5fd}
+td.sweep{background:#13201f}
+details{border-bottom:1px solid #2a2f36;padding:4px 0}
+details summary{cursor:pointer;padding:12px 0;font-weight:600;color:#f7f9fa;list-style:none;display:flex;justify-content:space-between;gap:16px}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:"+";color:#5eead4;font-weight:400;font-size:1.3rem;line-height:1}
+details[open] summary::after{content:"\2212"}
+details .a{padding:0 0 14px;color:#d4dae0;max-width:70ch}
+.dl th{width:30%}
+footer{border-top:1px solid #1f2328;padding:32px 0 48px;color:#a9b1bb;font-size:.9rem}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between}
+
+@media (max-width:1060px){.stage{grid-template-columns:minmax(0,1fr)}.side{order:-1}}
+@media (max-width:860px){
+ .intro{grid-template-columns:1fr;gap:28px;padding-top:40px}
+ .rules{grid-template-columns:1fr}
+ .drivebox{display:none}
+ .srow{grid-template-columns:22px minmax(0,1fr) 74px 66px}
+ .srow .barcell{display:none}
+}
+@media (max-width:560px){
+ .wrap{padding:0 16px}
+ .top nav{display:none}
+ .apphead .s{display:none}
+ .tabs button{padding:9px 12px 11px;font-size:14px}
+ .panel{height:600px}
+ .item{flex-wrap:wrap}
+ .item .size{min-width:0}
+ .srow{grid-template-columns:22px minmax(0,1fr) 66px}
+ .srow .bt{display:none}
+ .foot{flex-wrap:wrap}
+ .fl{flex-basis:100%}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 1.6l5.2 1.9v4.1c0 3.2-2.2 5.7-5.2 6.8-3-1.1-5.2-3.6-5.2-6.8V3.5z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+ <symbol id="i-folder" viewBox="0 0 20 20"><path d="M2.5 5.5a1.5 1.5 0 0 1 1.5-1.5h3.6l1.8 1.8H16a1.5 1.5 0 0 1 1.5 1.5v7.7a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+ <symbol id="i-file" viewBox="0 0 20 20"><path d="M5 2.5h6.5L15.5 6.5v11H5z M11.5 2.5v4h4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+ <symbol id="i-files" viewBox="0 0 20 20"><path d="M6 4.5h5.5L14.5 7.5v9.5H6z M4 7v11.5h8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+ <symbol id="i-open" viewBox="0 0 16 16"><path d="M2 4.5A1 1 0 0 1 3 3.5h3l1.3 1.3H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z M2 7h12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></symbol>
+ <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.5L10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+ <symbol id="i-up" viewBox="0 0 16 16"><path d="M8 13V3.5M3.8 7.5L8 3.3l4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+ <symbol id="i-check" viewBox="0 0 16 16"><path d="M3.2 8.6l3 3 6.6-7.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+ <symbol id="i-dot" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.3"/></symbol>
+ <symbol id="i-spin" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="20 12"/></symbol>
+ <symbol id="i-drive" viewBox="0 0 16 16"><rect x="1.5" y="5" width="13" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="11.5" cy="8" r=".9" fill="currentColor"/></symbol>
+ <symbol id="i-app" viewBox="0 0 28 28"><rect x="3.5" y="5.5" width="21" height="17" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M3.5 10h21" stroke="currentColor" stroke-width="1.3"/><circle cx="7" cy="7.8" r=".9" fill="currentColor"/><circle cx="10" cy="7.8" r=".9" fill="currentColor"/></symbol>
+ <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 7.2v4M8 4.8v.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+ <symbol id="i-down" viewBox="0 0 16 16"><path d="M8 2.5v8M4.2 7l3.8 3.8L11.8 7M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+ <symbol id="i-code" viewBox="0 0 16 16"><path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+ <symbol id="i-min" viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor"/></symbol>
+ <symbol id="i-max" viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor"/></symbol>
+ <symbol id="i-x" viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor"/></symbol>
+</svg>
+
+<header class="top">
+ <div class="wrap">
+  <a class="brand" href="#"><img src="images/icon.png" alt="">Sweep</a>
+  <nav aria-label="Sections">
+   <a href="#try">Try it</a><a href="#safety">Safety</a><a href="#compare">Compare</a><a href="#download">Download</a><a href="#faq">Questions</a><a href="#cli">Command line</a><a href="https://github.com/FrontirBishop/sweep">Source</a>
+  </nav>
+ </div>
+</header>
+
+<main>
+<div class="wrap intro">
+ <div>
+  <h1>A Windows cleaner that just cleans.</h1>
+  <p class="lead">Sweep clears junk, frees a set amount of space by moving big folders to another drive, fixes the shortcuts that would break, turns off startup programs and updates your apps.</p>
+  <div class="actions">
+   <a class="btn primary" href="https://github.com/FrontirBishop/sweep/releases/latest/download/Sweep-portable.exe"><svg><use href="#i-down"/></svg>Download Sweep</a>
+   <a class="btn ghost" href="https://github.com/FrontirBishop/sweep"><svg><use href="#i-code"/></svg>Source on GitHub</a>
+  </div>
+  <p class="small">One file, about 60 MB, nothing to install. Windows 10 or 11, 64-bit. <a href="#download">Other download</a></p>
+ </div>
+ <ul class="facts">
+  <li><b>No ads</b><span>No pop-ups, no upgrade screens, no "Pro" features.</span></li>
+  <li><b>Nothing running</b><span>No service, no tray icon. It runs when you open it (or once a week, if you tick that box).</span></li>
+  <li><b>Careful</b><span>Recent files are kept, open apps are never cleaned behind your back, every move can be undone.</span></li>
+  <li><b>Open source</b><span>MIT licence. Read every line, build it yourself.</span></li>
+ </ul>
+</div>
+
+<section id="try">
+ <div class="wrap">
+  <h2>Try it here</h2>
+  <p class="sub">This is a working copy of Sweep's window. Click the tabs, tick things, make a plan and press the buttons.</p>
+  <div class="stage">
+   <div>
+    <div class="note"><svg><use href="#i-info"/></svg><span>Example data on a made-up PC. Everything happens inside this page: nothing on your computer is read or changed.</span></div>
+    <div class="win" id="app">
+     <div class="titlebar"><img src="images/icon.png" alt="">Sweep<span class="ctl"><span><svg><use href="#i-min"/></svg></span><span><svg><use href="#i-max"/></svg></span><span><svg><use href="#i-x"/></svg></span></span></div>
+     <div class="apphead">
+      <img src="images/icon.png" alt="">
+      <div class="titles"><div class="t">Sweep</div><div class="s">Cleans junk, moves big folders, trims startup, updates apps. Free, no ads, no background service.</div></div>
+      <div class="drivebox"><div class="row"><span id="drvText"></span><span class="freed" id="freedText"></span></div><div class="bar"><i id="drvBar"></i></div></div>
+     </div>
+     <div class="tabs" role="tablist" aria-label="Sweep tabs">
+      <button role="tab" id="t-clean" aria-controls="p" aria-selected="true" data-tab="clean">Clean</button>
+      <button role="tab" id="t-storage" aria-controls="p" aria-selected="false" data-tab="storage">Storage</button>
+      <button role="tab" id="t-space" aria-controls="p" aria-selected="false" data-tab="space">Space</button>
+      <button role="tab" id="t-startup" aria-controls="p" aria-selected="false" data-tab="startup">Startup</button>
+      <button role="tab" id="t-updates" aria-controls="p" aria-selected="false" data-tab="updates">Updates</button>
+     </div>
+     <div class="panel" id="p" role="tabpanel"></div>
+    </div>
+   </div>
+   <aside class="side" aria-live="polite">
+    <h3 id="sideTitle"></h3>
+    <ul id="sideList"></ul>
+    <button class="btn ghost reset" id="resetBtn" type="button">Start the example again</button>
+   </aside>
+  </div>
+ </div>
+</section>
+
+<section id="safety">
+ <div class="wrap">
+  <h2>How it keeps your files safe</h2>
+  <p class="sub">A cleaner that deletes the wrong thing is worse than no cleaner. These rules are built in and checked by Sweep's own self-test on every release.</p>
+  <div class="rules">
+   <div>
+    <h3>Cleaning</h3>
+    <ul>
+     <li>Recent files stay: temp files from the last 24 hours, crash dumps from the last 7 days, logs from the last 14 days, shader caches used in the last 30 days.</li>
+     <li>Browser cleaning removes the cache only. History and cookies are separate items, off unless you tick them.</li>
+     <li>If an app is open, its items are skipped, never cleaned from under it. "Close and clean" closes it properly, cleans, and opens it again.</li>
+     <li>Files in use are left alone and counted, not forced.</li>
+     <li>Links inside cleaned folders are never followed, so nothing outside the folder can be reached.</li>
+     <li>Sizes are what files really take on disk, so the number you see is the space you get.</li>
+    </ul>
+    <h3>Startup and updates</h3>
+    <ul>
+     <li>Switching a startup program off uses the same switch as Task Manager. Nothing is uninstalled.</li>
+     <li>Updates come from winget, the package manager built into Windows, and only for the apps you tick.</li>
+    </ul>
+   </div>
+   <div>
+    <h3>Moving folders</h3>
+    <ul>
+     <li>Sweep first takes the folder out of use. If any program has a file open, it stops and changes nothing.</li>
+     <li>It copies with Windows' own robocopy, keeping permissions, dates and links, then checks the file count and size match before going further.</li>
+     <li>It leaves a link (a junction) in the old place, so programs and games find their files exactly where they were.</li>
+     <li>The old copy is deleted only after all of that worked. If any step fails, everything is put back.</li>
+     <li>Never offered: Windows itself, folders holding a Windows service or driver, and folders a running program uses.</li>
+     <li>Documents, Downloads, Pictures and the other user folders are also re-pointed the way Windows' own Location tab does it.</li>
+     <li>Every move has a Move back button.</li>
+    </ul>
+    <h3>Shortcuts</h3>
+    <ul>
+     <li>Shortcuts are fixed on their own only when Sweep knows where the file went: it moved it, or the same path exists on another drive.</li>
+     <li>A file that merely has the same name is offered with a "Point it here" button. You decide.</li>
+     <li>Dead shortcuts go to the Recycle Bin, so they can be restored.</li>
+    </ul>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section id="compare">
+ <div class="wrap">
+  <h2>Compared with the usual tools</h2>
+  <p class="sub">What each one does out of the box, as of December 2026. Windows means its built-in tools: Storage Sense, Disk Cleanup, Task Manager and winget.</p>
+  <div class="tscroll">
+  <table>
+   <thead><tr><th scope="col"></th><th scope="col">Sweep</th><th scope="col">CCleaner Free</th><th scope="col">BleachBit</th><th scope="col">Windows</th></tr></thead>
+   <tbody id="cmpBody"></tbody>
+  </table>
+  </div>
+  <p class="small">CCleaner and BleachBit are trademarks of their owners. Sweep is not affiliated with either.</p>
+ </div>
+</section>
+
+<section id="download">
+ <div class="wrap narrow">
+  <h2>Download</h2>
+  <p class="sub">Two builds of the same program. Pick one.</p>
+  <table class="dl">
+   <tbody>
+    <tr><th scope="row"><a href="https://github.com/FrontirBishop/sweep/releases/latest/download/Sweep-portable.exe">Sweep-portable.exe</a></th><td>About 60 MB. Runs on any 64-bit Windows 10 or 11 PC with nothing installed. Best for most people.</td></tr>
+    <tr><th scope="row"><a href="https://github.com/FrontirBishop/sweep/releases/latest/download/Sweep.exe">Sweep.exe</a></th><td>About 0.5 MB. Needs the <a href="https://dotnet.microsoft.com/download/dotnet/10.0">.NET 10 Desktop Runtime</a> (x64). Pick this if you already have it.</td></tr>
+   </tbody>
+  </table>
+  <h3>First run</h3>
+  <ol>
+   <li>Put the file in a folder of its own, for example <code>Documents\Sweep</code>. Its settings and move history are saved next to it.</li>
+   <li>Windows may show "Windows protected your PC" because the file is not code-signed. Press <b>More info</b>, then <b>Run anyway</b>.</li>
+   <li>To add Sweep to the Start menu, run it once with <code>--add-to-start</code>, or pin it yourself.</li>
+  </ol>
+  <p>Every release lists SHA-256 checksums, and every file is built from the public source by GitHub Actions. <a href="https://github.com/FrontirBishop/sweep/releases">All releases</a></p>
+ </div>
+</section>
+
+<section id="faq">
+ <div class="wrap narrow">
+  <h2>Questions</h2>
+  <div id="faqList"></div>
+ </div>
+</section>
+
+<section id="cli">
+ <div class="wrap narrow">
+  <h2>Command line</h2>
+  <p class="sub">None of these open a window. They exist for the weekly clean, the admin helper and testing.</p>
+  <div class="tscroll"><table><tbody id="cliBody"></tbody></table></div>
+  <h3 id="build">Build it yourself</h3>
+  <p>Needs Windows and the .NET 10 SDK.</p>
+<pre><code>git clone https://github.com/FrontirBishop/sweep
+cd sweep
+.\build.ps1             # app\Sweep.exe
+.\build.ps1 -Portable   # also dist\Sweep-portable.exe
+.\app\Sweep.exe --selftest "$env:TEMP\sweep-selftest"</code></pre>
+ </div>
+</section>
+</main>
+
+<footer>
+ <div class="wrap">
+  <span>Sweep is free software under the <a href="https://github.com/FrontirBishop/sweep/blob/main/LICENSE">MIT licence</a>. Made by Bishop.</span>
+  <span><a href="https://github.com/FrontirBishop/sweep/issues">Report a problem</a> &nbsp; <a href="https://github.com/FrontirBishop/sweep/blob/main/CHANGELOG.md">Changelog</a></span>
+ </div>
+</footer>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- sizes
+const KB = 1024, MB = KB * 1024, GB = MB * 1024, TB = GB * 1024;
+const g = n => Math.round(n * GB), m = n => Math.round(n * MB);
+function fmt(b) {
+  if (b >= TB) return (b / TB).toFixed(2) + " TB";
+  if (b >= GB) return (b / GB).toFixed(1) + " GB";
+  if (b >= MB) return Math.round(b / MB) + " MB";
+  return b > 0 ? Math.max(1, Math.round(b / KB)) + " KB" : "0 MB";
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const icon = (id, cls) => `<svg class="${cls || ""}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
+const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const sleep = ms => new Promise(r => setTimeout(r, reduce ? 0 : ms));
+const HOME = "C:\\Users\\Alex";
+
+// ---------------------------------------------------------------- example data (the same made-up PC as Sweep's --demo screenshots)
+const BR = "Cached pages and images only. Cookies, passwords and history are not touched, so you stay signed in.";
+const DEV = "Downloaded packages. They are fetched again the next time a project needs them.";
+const HIST = "Sites you visited and what you typed in the address bar. Bookmarks, passwords and open tabs stay.";
+const COOK = "What websites store to remember you. This signs you out of every website.";
+const CHAT = "Cached images and web data. Your account and settings stay.";
+const CLEAN = [
+  ["Windows", "Temporary files", g(1.8), "Leftovers in your temp folders. Anything from the last 24 hours is kept, so running installs are safe."],
+  ["Windows", "Windows temporary files", m(412), "Windows' own temp folder. Same 24-hour rule.", { admin: 1 }],
+  ["Windows", "Recycle Bin", g(3.1), "Empties the Recycle Bin on every drive. This is permanent."],
+  ["Windows", "Program crash dumps", m(640), "Memory dumps saved when programs crashed. The last 7 days are kept for troubleshooting."],
+  ["Windows", "Windows error reports", g(1.2), "System crash dumps and error reports. The last 7 days are kept.", { admin: 1 }],
+  ["Windows", "Windows Update downloads", g(2.4), "Update files Windows has already used. Windows downloads again anything it still needs. Skipped while an update waits for a restart.", { admin: 1 }],
+  ["Windows", "Delivery Optimization cache", m(980), "Update pieces Windows keeps to share with other PCs.", { admin: 1 }],
+  ["Windows", "Windows log files", m(220), "Setup and update logs older than 14 days.", { admin: 1 }],
+  ["Windows", "Old prefetch data", m(38), "Launch hints for programs you have not opened in 30 days.", { admin: 1 }],
+  ["Windows", "DNS cache", 0, "Forgets saved web addresses so stale ones are looked up fresh. Frees no space.", { nospace: 1 }],
+  ["Windows", "Old Windows Update components", 0, "System files replaced by newer updates (Disk Cleanup calls this \"Windows Update Cleanup\"). Uses Windows' own DISM tool and can take 5 to 15 minutes.", { admin: 1, off: 1, unknown: g(1.6) }],
+  ["Browsers", "Chrome cache", g(1.4), BR, { open: "Chrome" }],
+  ["Browsers", "Edge cache", m(310), BR],
+  ["Apps and games", "Steam web cache and logs", m(860), "Store and community page cache, plus Steam logs and crash dumps older than 14 days. Games are not touched."],
+  ["Apps and games", "Discord cache", m(540), CHAT],
+  ["Apps and games", "VS Code caches", g(1.1), "Downloaded extension installers, compiled-code cache and logs older than 7 days. Settings and extensions stay."],
+  ["Developer caches", "npm cache", g(2.6), DEV],
+  ["Developer caches", "pip cache", m(480), DEV],
+  ["Developer caches", "NuGet download cache", g(1.3), DEV],
+  ["Graphics", "Unused shader caches", g(1.9), "Compiled graphics shaders not updated in 30 days, mostly from old drivers and games you stopped playing. A game may stutter briefly the first time it rebuilds one."],
+  ["Privacy (off unless you tick them)", "Chrome history", m(34), HIST, { off: 1, open: "Chrome" }],
+  ["Privacy (off unless you tick them)", "Chrome cookies", m(6), COOK, { off: 1, open: "Chrome" }],
+  ["Privacy (off unless you tick them)", "Edge history", m(3), HIST, { off: 1 }],
+  ["Privacy (off unless you tick them)", "Edge cookies", m(1), COOK, { off: 1 }],
+  ["Privacy (off unless you tick them)", "Recent files list", 420 * KB, "The list of files you opened lately, shown in Quick access and Start. The files themselves and pinned items stay.", { off: 1 }],
+];
+
+// Folder tree of the example C: drive: [name, GB of files directly in it, file count, children].
+const TREE = ["C:\\", 0, 0, [
+  ["Users", 0, 0, [
+    ["Alex", 0, 0, [
+      ["AppData", 0, 0, [
+        ["Local", 0, 0, [["NVIDIA", 11.2, 2140], ["Microsoft", 9.8, 61200], ["Google", 6.4, 18900], ["Packages", 4.1, 33400], ["Docker", 3.4, 1200], ["npm-cache", 2.6, 88000], ["Temp", 1.8, 9300], ["Discord", 1.2, 410]]],
+        ["Roaming", 0, 0, [["Spotify", 8.8, 3900], ["Adobe", 4.2, 12300], ["Code", 3.1, 21800], ["discord", 0.9, 2600]]],
+        ["LocalLow", 1.1, 4800]]],
+      ["Videos", 62.0, 214], ["Downloads", 38.4, 1930], ["Documents", 21.3, 15400], ["Projects", 18.5, 96000], ["Pictures", 14.2, 9870],
+      ["Music", 6.5, 1240], [".cache", 6.2, 14000], [".nuget", 4.8, 41000], ["Desktop", 3.2, 96]]],
+    ["Public", 1.9, 320]]],
+  ["Program Files (x86)", 0, 0, [
+    ["Steam", 0, 0, [["steamapps", 0, 0, [["common", 0, 0, [["Ashfall", 62.4, 4310], ["Skyline Racers", 22.6, 2050], ["Hollow Pines", 6.7, 880]]]]], ["appcache", 0.9, 1400]]],
+    ["Microsoft", 3.1, 9100], ["Common Files", 1.6, 2900]]],
+  ["Program Files", 0, 0, [
+    ["Epic Games", 0, 0, [["StarfallArena", 21.5, 3900]]], ["Adobe", 12.1, 38000], ["WindowsApps", 7.9, 52000], ["Microsoft Office", 4.6, 11200],
+    ["Docker", 4.1, 3300], ["NVIDIA Corporation", 2.3, 1900], ["Blender Foundation", 1.2, 9800], ["OBS Studio", 0.6, 2100]]],
+  ["Windows", 38.6, 212000],
+  ["ProgramData", 12.3, 41000],
+  ["$Recycle.Bin", 3.1, 260]]];
+const ROOTFILES = [["hiberfil.sys", 6.3], ["pagefile.sys", 4.0], ["swapfile.sys", 0.3]];
+const BIGFILES = [
+  ["C:\\Program Files (x86)\\Steam\\steamapps\\common\\Ashfall\\Content\\Paks\\pakchunk0-Windows.pak", 21.4],
+  ["C:\\Program Files (x86)\\Steam\\steamapps\\common\\Ashfall\\Content\\Paks\\pakchunk1-Windows.pak", 14.8],
+  ["C:\\Users\\Alex\\Videos\\Captures\\Ashfall 2026-11-02 19-04-33.mp4", 9.6],
+  ["C:\\Program Files (x86)\\Steam\\steamapps\\common\\Skyline Racers\\data\\tracks.pak", 8.1],
+  ["C:\\Users\\Alex\\Videos\\Captures\\Skyline Racers 2026-12-01 21-40-12.mp4", 7.3],
+  ["C:\\hiberfil.sys", 6.3],
+  ["C:\\Users\\Alex\\Downloads\\Win11_English_x64.iso", 5.8],
+  ["C:\\Users\\Alex\\Downloads\\ubuntu-24.04-desktop-amd64.iso", 5.7],
+  ["C:\\Users\\Alex\\Videos\\Holiday 2025\\GX010245.MP4", 4.2],
+  ["C:\\pagefile.sys", 4.0],
+  ["C:\\Users\\Alex\\AppData\\Local\\Docker\\wsl\\disk\\docker_data.vhdx", 3.4],
+  ["C:\\Users\\Alex\\Documents\\Backups\\phone-backup-2026-10.zip", 3.1],
+  ["C:\\Users\\Alex\\Videos\\Holiday 2025\\GX010251.MP4", 2.9],
+  ["C:\\Users\\Alex\\Downloads\\DaVinci_Resolve_Setup.zip", 2.6],
+];
+
+const KIND = { Game: "Game", UserFolder: "Your folder", AppData: "App data", Folder: "Folder", App: "Program" };
+const SHADER = "Graphics shader cache: Windows and every program that draws keep it open, so it cannot move while you are signed in. Clean old entries on the Clean tab instead.";
+const MOVES = [
+  ["Ashfall", "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Ashfall", "Game", 62.4, 2],
+  ["Videos", HOME + "\\Videos", "UserFolder", 62.0, 0],
+  ["Downloads", HOME + "\\Downloads", "UserFolder", 38.4, 0],
+  ["Skyline Racers", "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Skyline Racers", "Game", 22.6, 1],
+  ["Starfall Arena", "C:\\Program Files\\Epic Games\\StarfallArena", "Game", 21.5, 2],
+  ["Documents", HOME + "\\Documents", "UserFolder", 21.3, 0],
+  ["Projects", HOME + "\\Projects", "Folder", 18.5, 0],
+  ["Pictures", HOME + "\\Pictures", "UserFolder", 14.2, 0],
+  ["Adobe", "C:\\Program Files\\Adobe", "App", 12.1, 3],
+  ["NVIDIA", HOME + "\\AppData\\Local\\NVIDIA", "AppData", 11.2, 0, SHADER],
+  ["Spotify", HOME + "\\AppData\\Roaming\\Spotify", "AppData", 8.8, 1, "Spotify.exe is running from it. Close it, then check again."],
+  ["Music", HOME + "\\Music", "UserFolder", 6.5, 0],
+  [".cache", HOME + "\\.cache", "Folder", 6.2, 0],
+  [".nuget", HOME + "\\.nuget", "Folder", 4.8, 0],
+  ["Microsoft Office", "C:\\Program Files\\Microsoft Office", "App", 4.6, 6, "Holds a Windows service or driver (ClickToRunSvc), so it stays where it is."],
+  ["Adobe", HOME + "\\AppData\\Roaming\\Adobe", "AppData", 4.2, 0],
+  ["Docker", "C:\\Program Files\\Docker", "App", 4.1, 2, "Holds a Windows service or driver (com.docker.service), so it stays where it is."],
+  ["Desktop", HOME + "\\Desktop", "UserFolder", 3.2, 0],
+  ["Blender Foundation", "C:\\Program Files\\Blender Foundation", "App", 1.2, 1],
+  ["OBS Studio", "C:\\Program Files\\OBS Studio", "App", 0.6, 1],
+];
+const BROKEN = [
+  { name: "Hollow Pines", lnk: HOME + "\\Desktop\\Hollow Pines.lnk", target: "C:\\Games\\Hollow Pines\\HollowPines.exe", suggestion: "D:\\SteamLibrary\\steamapps\\common\\Hollow Pines\\HollowPines.exe" },
+  { name: "PhotoTool 3", lnk: "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\PhotoTool 3.lnk", target: "C:\\Program Files\\PhotoTool 3\\phototool.exe" },
+];
+const STARTUP = [
+  ["Discord", "Your account", "Discord Inc.", 1, "\"C:\\Users\\Alex\\AppData\\Local\\Discord\\Update.exe\" --processStart Discord.exe"],
+  ["OneDrive", "Your account", "Microsoft Corporation", 1, "\"C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe\" /background"],
+  ["Security notification icon", "All users", "Microsoft Corporation", 1, "%windir%\\system32\\SecurityHealthSystray.exe", 1],
+  ["Steam", "Your account", "Valve Corporation", 1, "\"C:\\Program Files (x86)\\Steam\\steam.exe\" -silent"],
+  ["Adobe Updater", "Scheduled task, at sign-in", "Adobe Inc.", 0, "C:\\Program Files (x86)\\Common Files\\Adobe\\ARM\\1.0\\AdobeARM.exe"],
+  ["Spotify", "Your account", "Spotify AB", 0, "\"C:\\Users\\Alex\\AppData\\Roaming\\Spotify\\Spotify.exe\" --autostart --minimized"],
+  ["Teams", "Your account", "Microsoft Corporation", 0, "\"C:\\Users\\Alex\\AppData\\Local\\Microsoft\\Teams\\Update.exe\" --processStart Teams.exe"],
+  ["Game launcher helper", "All users", "Example Games Ltd.", 0, "\"C:\\Program Files\\Example Games\\Launcher\\helper.exe\" --tray", 1],
+];
+const UPDATES = [
+  ["7-Zip", "7zip.7zip", "24.08", "24.09"],
+  ["Git", "Git.Git", "2.47.0", "2.47.1"],
+  ["Google Chrome", "Google.Chrome", "131.0.6778.86", "131.0.6778.140"],
+  ["Microsoft Visual C++ 2015-2022 Redistributable (x64)", "Microsoft.VCRedist.2015+.x64", "14.40.33810.0", "14.42.34433.0"],
+  ["Notepad++", "Notepad++.Notepad++", "8.7.1", "8.7.4"],
+  ["OBS Studio", "OBSProject.OBSStudio", "30.2.3", "31.0.0"],
+  ["VLC media player", "VideoLAN.VLC", "3.0.20", "3.0.21"],
+];
+
+const SIDE = {
+  clean: ["Clean", [
+    "Each row says what it removes and how much space it frees. Recent files are always kept.",
+    "Rows with a shield need admin rights. Windows asks once, when you press Clean.",
+    "Chrome is open in this example, so its rows are skipped. Press \"Close Chrome and clean\": Sweep closes it, cleans, and opens it again with your tabs.",
+    "History and cookies are off unless you tick them.",
+    "Tick the box at the bottom to clean the ticked items every Sunday, quietly."]],
+  storage: ["Storage", [
+    "Type how much room you need and press Make a plan. Sweep cleans junk first, then picks the fewest folders to move: games first, then app data, then programs and your own folders.",
+    "Press Move on any folder to watch what Sweep does, step by step.",
+    "Programs and games keep working: a link in the old place points to the new one.",
+    "Shortcuts that would break are fixed. Ones Sweep can't be sure about are shown for you to decide.",
+    "Greyed-out rows say why they can't move."]],
+  space: ["Space", [
+    "Every folder on the drive by size, like WinDirStat or WizTree.",
+    "Press the arrow (or double-click) to go into a folder, and the up arrow to go back.",
+    "Largest files lists the biggest files anywhere on the drive.",
+    "Moved folders are not counted twice: links are never followed."]],
+  startup: ["Startup", [
+    "Programs and scheduled tasks that start with Windows, including updaters that hide in Task Scheduler.",
+    "Switching one off only stops it starting. Nothing is uninstalled, and Task Manager shows the same switch.",
+    "Rows with a shield affect every user, so Windows asks for admin rights."]],
+  updates: ["Updates", [
+    "Apps with newer versions, found by winget (built into Windows).",
+    "Tick the ones you want and press Update ticked. Installers may ask for admin rights.",
+    "In CCleaner this is a paid feature."]],
+};
+
+const COMPARE = [
+  ["Clean temp files, caches and the Recycle Bin", "yes", "yes", "yes", "yes"],
+  ["Close an open app, clean it, open it again", "yes", ["part", "Offers to close browsers"], ["no", "Warns only"], "no"],
+  ["Free up a set amount of space", "yes", "no", "no", "no"],
+  ["Move big folders to another drive, with undo", "yes", "no", "no", ["part", "User folders and some Store apps"]],
+  ["Fix shortcuts after a move", "yes", "no", "no", "no"],
+  ["Startup programs on or off", "yes", "yes", "no", "yes"],
+  ["Update installed apps", "yes", ["paid", "Pro only"], "no", ["part", "winget, typed commands"]],
+  ["Scheduled cleaning", ["yes", "Weekly, opt-in"], ["paid", "Pro only"], ["no", "Command line only"], ["yes", "Storage Sense"]],
+  ["Ads or upgrade pop-ups", ["yes", "None"], ["no", "Yes"], ["yes", "None"], ["yes", "None"]],
+  ["Runs in the background", ["yes", "Never"], ["no", "Installs a service"], ["yes", "Never"], ["part", "Storage Sense, if on"]],
+  ["Open source", ["yes", "MIT"], "no", ["yes", "GPL"], "no"],
+];
+
+const FAQ = [
+  ["Will it delete my own files?", "No. Cleaning only touches caches, temp folders, logs and dumps, and keeps anything recent. Your documents, photos and downloads are never cleaned. The Recycle Bin is the one exception you can see: it is emptied, which is what the row says."],
+  ["What exactly happens when Sweep moves a folder?", "It renames the folder briefly so nothing can open files in it (if something already has, it stops). It copies everything to <code>D:\\Moved from C\\&lt;the same path&gt;</code> with robocopy, compares file counts and sizes, creates a junction (a folder link) at the old path, updates shortcuts that pointed inside, and only then deletes the old copy. Any failure puts everything back as it was."],
+  ["What if the other drive is unplugged?", "Moved folders live on that drive, so programs that use them can't find their files until it is back. Nothing is lost. Move folders to a drive that stays connected, such as a second internal drive."],
+  ["How do I undo a move without Sweep?", "Delete the link at the old place (it is empty: deleting a junction does not touch the files it points to), then move the folder from <code>D:\\Moved from C\\...</code> back to its old path. Move back in Sweep does exactly this, and also re-points user folders like Documents."],
+  ["Why does Windows warn me the first time?", "Sweep is not code-signed yet, so SmartScreen does not know it. Press More info, then Run anyway. You can check the file against the SHA-256 checksum on the release page, or build it yourself from the source."],
+  ["Does Sweep connect to the internet?", "Sweep itself never does. The Updates tab runs winget, which contacts the winget catalogue and each app's publisher when you check for or install updates. Nothing is collected or sent about you."],
+  ["Where are settings kept?", "In <code>settings.json</code> next to Sweep.exe, along with <code>sweep.log</code> and <code>moves.json</code> (the move history Move back uses). If that folder is read-only, they go to <code>%LOCALAPPDATA%\\Sweep</code>."],
+  ["How do I remove Sweep?", "Untick the weekly clean if you turned it on. Move back anything you want back on its old drive. Then delete Sweep.exe and the files next to it. There is no installer and nothing else to remove."],
+  ["Does it work on Windows 10?", "It is built for and tested on Windows 11. It is expected to run on 64-bit Windows 10 but that has not been tested yet; reports are welcome."],
+  ["Why no registry cleaner or driver updater?", "Registry cleaners free no meaningful space and can break installed programs. Drivers are best updated by Windows Update or your graphics card's own app. Sweep leaves both out on purpose."],
+];
+
+const CLI = [
+  ["--add-to-start", "Adds Sweep to the Start menu (run again if you move it)."],
+  ["--schedule on|off", "Turns the weekly clean on or off."],
+  ["--auto", "What the weekly clean runs: cleans the ticked items quietly. Admin-only items are skipped and open apps are left alone."],
+  ["--clean &lt;ids&gt; &lt;result.json&gt; [--close-apps]", "Cleans the given items (ids as in settings.json)."],
+  ["--moves &lt;requests.json&gt; &lt;results.json&gt;", "Moves folders, or moves them back. The Storage tab's admin helper."],
+  ["--fix-shortcuts &lt;results.json&gt;", "Applies the sure shortcut fixes and lists what is still broken."],
+  ["--selftest &lt;folder ending in sweep-selftest&gt;", "Runs 18 safety checks on a throwaway folder: links, files in use, read-only files, age rules, open apps, sparse files, hard links, and closing and reopening a real app."],
+  ["--demo &lt;folder&gt; [dark|light]", "Renders every tab with this page's example data to PNG files."],
+];
+
+// ---------------------------------------------------------------- state
+let S;
+function fresh() {
+  const tree = build(TREE, null);
+  return {
+    tab: S ? S.tab : "clean",
+    C: { total: g(476.3), free: g(14.6) }, D: { total: g(1863), free: g(1104), label: "Data" },
+    freed: 0, weekly: false, busy: false,
+    clean: CLEAN.map(([grp, name, size, desc, f = {}], i) => ({ i, grp, name, size, desc, on: !f.off, admin: !!f.admin, open: f.open || null, nospace: !!f.nospace, unknown: f.unknown || 0, status: null, tone: "neutral", done: false })),
+    moves: MOVES.map(([name, path, kind, gb, links, blocked], i) => ({ i, name, path, kind, size: g(gb), links, blocked: blocked || null, moved: false, run: null, status: null, tone: "neutral" })),
+    goal: "40", plan: null, planText: "", planDone: false,
+    broken: BROKEN.map(b => ({ ...b })), fixedAuto: 3, shortcutNote: "",
+    tree, node: tree, view: "folders", spaceNote: "",
+    startup: STARTUP.map(([name, source, pub, on, cmd, machine]) => ({ name, source, pub, on: !!on, cmd, machine: !!machine })), startupNote: "",
+    updates: UPDATES.map(([name, id, cur, avail], i) => ({ name, id, cur, avail, on: i < 3, status: null, tone: "neutral", done: false })), updating: false,
+  };
+}
+function build([name, gb, files, kids], parent) {
+  const n = { name, parent, own: g(gb), files, kids: [], moved: false };
+  n.path = parent ? (parent.parent ? parent.path + "\\" + name : parent.path + name) : name;
+  (kids || []).forEach(k => n.kids.push(build(k, n)));
+  if (!parent) ROOTFILES.forEach(([f, gb2]) => { n.own += g(gb2); n.files += 1; });
+  return n;
+}
+const sizeOf = n => n.moved ? 0 : n.own + n.kids.reduce((a, k) => a + sizeOf(k), 0);
+const filesOf = n => n.moved ? 0 : n.files + n.kids.reduce((a, k) => a + filesOf(k), 0);
+function findNode(n, path) {
+  if (n.path.toLowerCase() === path.toLowerCase()) return n;
+  for (const k of n.kids) { const r = findNode(k, path); if (r) return r; }
+  return null;
+}
+
+// ---------------------------------------------------------------- shell
+const P = document.getElementById("p");
+function header() {
+  const c = S.C;
+  document.getElementById("drvText").textContent = `C:  ${fmt(c.free)} free of ${fmt(c.total)}`;
+  document.getElementById("drvBar").style.width = (100 * (c.total - c.free) / c.total).toFixed(1) + "%";
+  document.getElementById("freedText").textContent = S.freed > 0 ? `+${fmt(S.freed)} freed` : "";
+}
+function side() {
+  const [t, list] = SIDE[S.tab];
+  document.getElementById("sideTitle").textContent = "On the " + t + " tab";
+  document.getElementById("sideList").innerHTML = list.map(x => `<li>${esc(x)}</li>`).join("");
+}
+function render() {
+  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === S.tab));
+  P.setAttribute("aria-labelledby", "t-" + S.tab);
+  ({ clean: renderClean, storage: renderStorage, space: renderSpace, startup: renderStartup, updates: renderUpdates })[S.tab]();
+  header(); side();
+}
+function keepScroll(fn) {
+  const sc = P.querySelector(".scroll"), top = sc ? sc.scrollTop : 0;
+  fn();
+  const sc2 = P.querySelector(".scroll"); if (sc2) sc2.scrollTop = top;
+}
+
+// ---------------------------------------------------------------- Clean
+function cleanSummary() {
+  const on = S.clean.filter(r => r.on && !r.done);
+  if (!on.length) return "Tick what you want cleaned.";
+  const sum = on.reduce((a, r) => a + r.size, 0);
+  return `Ready to free about ${fmt(sum)}.` + (on.some(r => r.admin) ? " Windows will ask once for admin permission." : "");
+}
+function cleanSize(r) { return r.nospace ? "\u2014" : r.done ? "0 MB" : (r.unknown && !r.done) ? "?" : fmt(r.size); }
+function cleanStatus(r) {
+  if (r.status) return [r.status, r.tone];
+  if (r.open) return [`${r.open} is open, so this is skipped. Sweep can close it, clean, and open it again.`, "warn"];
+  if (r.unknown) return ["Windows can only say how much this frees after it runs.", "neutral"];
+  return null;
+}
+function renderClean() {
+  let html = '<div class="scroll">', grp = "";
+  for (const r of S.clean) {
+    if (r.grp !== grp) { grp = r.grp; html += `<div class="grp">${esc(grp)}</div>`; }
+    const st = cleanStatus(r);
+    html += `<div class="card item"><input type="checkbox" class="cb" data-act="tick" data-i="${r.i}" ${r.on ? "checked" : ""} ${S.busy ? "disabled" : ""} aria-label="${esc(r.name)}">
+      <div class="body"><div class="name">${esc(r.name)}${r.admin ? icon("shield", "shield") : ""}</div><div class="desc">${esc(r.desc)}</div>
+      ${st ? `<div class="status ${st[1]}">${esc(st[0])}</div>` : ""}
+      ${r.open && !r.done ? `<button class="wbtn sm" data-act="closeclean" data-i="${r.i}" ${S.busy ? "disabled" : ""}>Close ${esc(r.open)} and clean</button>` : ""}</div>
+      <div class="size">${cleanSize(r)}</div></div>`;
+  }
+  html += `</div><div class="foot"><div class="fl"><div class="sum" id="cleanSum">${esc(S.busy ? "Cleaning\u2026" : cleanSummary())}</div>
+    <label class="wkly"><input type="checkbox" class="cb" data-act="weekly" ${S.weekly ? "checked" : ""}>Also clean the ticked items every Sunday at noon, quietly (admin items are skipped)</label></div>
+    <button class="wbtn" data-act="rescan" ${S.busy ? "disabled" : ""}>Scan again</button>
+    <button class="wbtn acc" data-act="clean" ${S.busy || !S.clean.some(r => r.on && !r.done) ? "disabled" : ""}>Clean</button></div>`;
+  keepScroll(() => P.innerHTML = html);
+}
+async function doClean(rows) {
+  S.busy = true; render();
+  let freed = 0;
+  for (const r of rows) {
+    if (r.open) { r.status = `${r.open} is open, so this was skipped.`; r.tone = "warn"; continue; }
+    await sleep(140);
+    const f = r.unknown || r.size;
+    r.done = true; freed += f;
+    r.status = r.nospace ? "Done." : `Freed ${fmt(f)}.`; r.tone = "good";
+    if (S.tab === "clean") renderClean();
+  }
+  S.C.free += freed; S.freed += freed; S.busy = false;
+  render();
+  return freed;
+}
+async function closeClean(r) {
+  S.busy = true; r.status = `Closing ${r.open}\u2026`; r.tone = "neutral"; render();
+  await sleep(700);
+  const app = r.open, same = S.clean.filter(x => x.open === app && (x === r || x.on) && !x.done);
+  let freed = 0;
+  for (const x of same) { x.open = null; x.done = true; freed += x.size; x.status = `Closed ${app}, cleaned, and opened it again. Freed ${fmt(x.size)}.`; x.tone = "good"; }
+  S.C.free += freed; S.freed += freed; S.busy = false; render();
+}
+
+// ---------------------------------------------------------------- Storage
+const DEST = "D:\\";
+const destFor = p => "D:\\Moved from C\\" + p.slice(3);
+function drivesHTML() {
+  return `<div class="drives">${[["C:", "", S.C], ["D:", S.D.label, S.D]].map(([n, l, d]) =>
+    `<div class="drv"><div class="n">${icon("drive")}${n}${l ? "&nbsp; " + esc(l) : ""}</div><div class="bar"><i style="width:${(100 * (d.total - d.free) / d.total).toFixed(1)}%"></i></div><div class="d">${fmt(d.free)} free of ${fmt(d.total)}</div></div>`).join("")}</div>`;
+}
+const PHASES = ["Checking nothing is using it", "Copying to D: with robocopy", "Checking every file arrived", "Leaving a link in the old place", "Updating shortcuts", "Removing the old copy"];
+const BACK = ["Checking nothing is using it", "Copying back to C:", "Checking every file arrived", "Removing the link", "Updating shortcuts", "Removing the D: copy"];
+function runHTML(mv) {
+  if (!mv.run) return mv.status ? `<div class="status ${mv.tone}">${esc(mv.status)}</div>` : "";
+  const list = mv.run.back ? BACK : PHASES;
+  return `<div class="pbar"><i style="width:${mv.run.pct.toFixed(1)}%"></i></div><ul class="phases">${list.map((t, k) => {
+    const cls = k < mv.run.phase ? "done" : k === mv.run.phase ? "now" : "";
+    const label = k === 1 && k === mv.run.phase && mv.run.written ? `${t.replace(" with robocopy", "")}: ${fmt(mv.run.written)} of ${fmt(mv.size)}` : t;
+    return `<li class="${cls}">${icon(k < mv.run.phase ? "check" : k === mv.run.phase ? "spin" : "dot")}${esc(label)}</li>`;
+  }).join("")}</ul>`;
+}
+function paintRun(mv) { document.querySelectorAll(`[data-run="${mv.i}"]`).forEach(el => el.innerHTML = runHTML(mv)); }
+function moveSummary() {
+  const ready = S.moves.filter(x => !x.moved && !x.blocked), moved = S.moves.filter(x => x.moved).length;
+  return `${ready.length} folders on C: can move (${fmt(ready.reduce((a, x) => a + x.size, 0))}). Sweep copies the folder, checks the copy, leaves a link in the old place and updates shortcuts, so programs and games keep working. Move back any time. Keep the other drive connected: moved folders live there.` + (moved ? ` ${moved} already moved.` : "");
+}
+function renderStorage() {
+  const busy = S.busy;
+  let html = '<div class="scroll">' + drivesHTML();
+  html += `<div class="card plan"><h4>Free up a set amount of space</h4><div class="sectp" style="margin:0">Say how much room you need. Sweep cleans junk first, then moves big folders to another drive. Everything keeps working, and moves can be undone.</div>
+    <div class="planrow"><label for="goal">Get back</label><input type="text" id="goal" inputmode="decimal" value="${esc(S.goal)}" ${busy ? "disabled" : ""}><span>GB on</span>
+    <select aria-label="Drive to free" disabled><option>C:</option></select><span>by moving things to</span><select aria-label="Drive to move to" disabled><option>D:  (${fmt(S.D.free)} free)</option></select>
+    <button class="wbtn acc" data-act="plan" ${busy ? "disabled" : ""}>Make a plan</button></div>`;
+  if (S.planText) html += `<div class="plansum">${esc(S.planText)}</div>`;
+  if (S.plan) {
+    for (const [k, st] of S.plan.entries()) {
+      html += `<div class="step"><input type="checkbox" class="cb" data-act="steptick" data-k="${k}" ${st.on ? "checked" : ""} ${busy || st.done ? "disabled" : ""} aria-label="${esc(st.title)}">
+        <div class="body"><div class="name" style="font-weight:600">${esc(st.title)}</div><div class="desc">${esc(st.detail)}</div>
+        ${st.move ? `<div class="run" data-run="${st.move.i}">${runHTML(st.move)}</div>` : st.status ? `<div class="status ${st.tone}">${esc(st.status)}</div>` : ""}</div>
+        <div class="size">${fmt(st.bytes)}</div></div>`;
+    }
+    if (!S.planDone) html += `<button class="wbtn acc" style="margin-top:8px;min-width:80px" data-act="doplan" ${busy ? "disabled" : ""}>Do it</button>`;
+  }
+  html += `</div><div class="sect">Move to another drive</div><div class="sectp">${esc(moveSummary())}</div>`;
+  for (const mv of S.moves) {
+    const detail = mv.moved ? "Now on " + destFor(mv.path) : mv.path;
+    html += `<div class="card item"><div class="body"><div class="name">${esc(mv.name)} <span class="kind">${KIND[mv.kind]}</span></div><div class="desc">${esc(detail)}</div>
+      ${mv.blocked && !mv.moved ? `<div class="status warn">${esc(mv.blocked)}</div>` : ""}<div class="run" data-run="${mv.i}">${runHTML(mv)}</div></div>
+      <div class="size">${fmt(mv.size)}</div><button class="wbtn mv" data-act="move" data-i="${mv.i}" ${busy || (mv.blocked && !mv.moved) ? "disabled" : ""}>${mv.moved ? "Move back" : "Move"}</button></div>`;
+  }
+  const b = S.broken;
+  html += `<div class="sect">Shortcuts</div><div class="card"><div style="margin-bottom:8px">${esc(S.shortcutNote)}Checked 214 shortcuts on the Start menu, desktop, taskbar and startup folders. Pointed ${S.fixedAuto} at where their programs went. ${b.length ? b.length + " lead nowhere:" : "None are broken."}</div>`;
+  for (const [k, s] of b.entries()) {
+    html += `<div style="margin:6px 0 10px"><div style="font-weight:600;font-size:15px">${esc(s.name)}</div><div class="desc">Points to ${esc(s.target)}, which is gone</div>
+      ${s.suggestion ? `<div class="desc" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:4px">A file with that name is at ${esc(s.suggestion)} <button class="wbtn sm" style="margin:0" data-act="point" data-k="${k}">Point it here</button></div>` : ""}</div>`;
+  }
+  html += `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="wbtn" data-act="recheck">Check again</button>${b.some(s => !s.suggestion) ? '<button class="wbtn" data-act="recycle">Move broken ones to the Recycle Bin</button>' : ""}</div></div></div>`;
+  keepScroll(() => P.innerHTML = html);
+}
+function makePlan() {
+  const gb = parseFloat(String(S.goal).replace(/gb?$/i, "").trim());
+  if (!(gb > 0)) { S.plan = null; S.planText = "Type how many GB you want back, for example 20."; return renderStorage(); }
+  const goal = gb * GB; let left = goal; const steps = [];
+  const junk = S.clean.filter(r => r.on && !r.done && !r.nospace && !r.open && r.size > 0);
+  if (junk.length) {
+    const bytes = junk.reduce((a, r) => a + r.size, 0);
+    steps.push({ title: "Clean junk", detail: `${junk.length} items ticked on the Clean tab: ` + [...junk].sort((a, b) => b.size - a.size).slice(0, 4).map(r => r.name).join(", "), bytes, rows: junk, on: true });
+    left -= bytes;
+  }
+  let room = S.D.free - 5 * GB;
+  const pool = S.moves.filter(x => !x.moved && !x.blocked);
+  for (const tier of [["Game"], ["AppData", "Folder"], ["App", "UserFolder"]]) {
+    const avail = pool.filter(x => tier.includes(x.kind));
+    while (left > 0) {
+      const fit = avail.filter(x => x.size <= room);
+      if (!fit.length) break;
+      const pick = fit.filter(x => x.size >= left).sort((a, b) => a.size - b.size)[0] || fit.sort((a, b) => b.size - a.size)[0];
+      steps.push({ title: `Move ${pick.name} to D:`, detail: `${KIND[pick.kind]}, ${pick.path}`, bytes: pick.size, move: pick, on: true });
+      left -= pick.size; room -= pick.size; avail.splice(avail.indexOf(pick), 1); pool.splice(pool.indexOf(pick), 1);
+    }
+  }
+  const total = steps.reduce((a, s) => a + s.bytes, 0);
+  S.plan = steps.length ? steps : null; S.planDone = false;
+  S.planText = !steps.length ? "Nothing on this drive can be cleaned or moved right now."
+    : left <= 0 ? `This plan frees about ${fmt(total)} on C:, covering the ${+gb.toFixed(1)} GB you asked for. Untick anything you want to keep, then press Do it.`
+    : `Sweep can free about ${fmt(total)} on C:, ${fmt(left)} short of ${+gb.toFixed(1)} GB. For the rest, uninstall programs you no longer use (Startup tab, Uninstall apps) or delete big files shown on the Space tab.`;
+  renderStorage();
+}
+async function runMove(mv, back) {
+  if (!back && S.D.free < mv.size + 2 * GB) { mv.status = `D:\\ has ${fmt(S.D.free)} free; this needs ${fmt(mv.size)} plus room to spare.`; mv.tone = "bad"; paintRun(mv); return false; }
+  if (back && S.C.free < mv.size + 2 * GB) { mv.status = `C:\\ has ${fmt(S.C.free)} free; moving back needs ${fmt(mv.size)} plus room to spare.`; mv.tone = "bad"; paintRun(mv); return false; }
+  mv.status = null; mv.run = { back, phase: 0, pct: 0, written: 0 }; paintRun(mv);
+  const weights = [6, 62, 12, 6, 6, 8];
+  let base = 0;
+  for (let k = 0; k < 6; k++) {
+    mv.run.phase = k;
+    const steps = k === 1 ? 24 : 3, each = k === 1 ? 70 : 110;
+    for (let s = 1; s <= steps; s++) {
+      if (k === 1) mv.run.written = mv.size * s / steps;
+      mv.run.pct = base + weights[k] * s / steps;
+      paintRun(mv); await sleep(each);
+    }
+    base += weights[k];
+  }
+  mv.run = null;
+  const node = findNode(S.tree, mv.path);
+  if (back) { mv.moved = false; S.C.free -= mv.size; S.D.free += mv.size; if (node) node.moved = false; mv.status = "Moved back to C:."; }
+  else { mv.moved = true; S.C.free += mv.size; S.D.free -= mv.size; S.freed += mv.size; if (node) node.moved = true; mv.status = `Moved ${fmt(mv.size)} to D:.` + (mv.links ? ` ${mv.links} shortcut${mv.links > 1 ? "s" : ""} updated.` : ""); }
+  if (back) S.freed = Math.max(0, S.freed - mv.size);
+  mv.tone = "good"; S.node = S.tree;
+  return true;
+}
+async function doMove(mv) {
+  S.busy = true; renderStorage(); header();
+  await runMove(mv, mv.moved);
+  S.busy = false; S.plan = null; S.planText = ""; render();
+}
+async function doPlan() {
+  const before = S.C.free;
+  S.busy = true; renderStorage();
+  for (const st of S.plan.filter(x => x.on && x.rows)) {
+    st.status = "Cleaning\u2026"; st.tone = "neutral"; renderStorage();
+    await sleep(500);
+    let freed = 0;
+    for (const r of st.rows) { r.done = true; r.status = `Freed ${fmt(r.size)}.`; r.tone = "good"; freed += r.size; }
+    S.C.free += freed; S.freed += freed; st.done = true; st.status = `Freed ${fmt(freed)}.`; st.tone = "good"; renderStorage(); header();
+  }
+  for (const st of S.plan.filter(x => x.on && x.move)) { const ok = await runMove(st.move, false); st.done = ok; renderStorage(); header(); }
+  S.busy = false; S.planDone = true;
+  S.planText = `Done. C: now has ${fmt(Math.max(0, S.C.free - before))} more free space than before.`;
+  render();
+}
+
+// ---------------------------------------------------------------- Space
+function renderSpace() {
+  const used = S.C.total - S.C.free, scanned = sizeOf(S.tree), hidden = used - scanned;
+  let html = `<div class="scroll"><div class="spacebar"><select aria-label="Drive" disabled><option>C:  ${fmt(used)} used</option></select>
+    <div class="ssum">${fmt(used)} used. Read ${filesOf(S.tree).toLocaleString("en-US")} files in 41 s.${hidden > GB ? ` About ${fmt(hidden)} sits where only Windows can look (restore points, system folders).` : ""}</div>
+    <label class="radio"><input type="radio" name="sv" data-act="view" value="folders" ${S.view === "folders" ? "checked" : ""}>Folders</label>
+    <label class="radio"><input type="radio" name="sv" data-act="view" value="files" ${S.view === "files" ? "checked" : ""}>Largest files</label></div>`;
+  if (S.view === "folders") {
+    const n = S.node, total = Math.max(1, sizeOf(n));
+    html += `<div class="pathbar"><button class="ibtn" data-act="up" aria-label="Up one folder" ${n.parent ? "" : "disabled"}>${icon("up")}</button>${esc(n.path)}</div>`;
+    const rows = n.kids.filter(k => !k.moved).map(k => ({ name: k.name, size: sizeOf(k), detail: filesOf(k).toLocaleString("en-US") + " files", dir: k }));
+    if (!n.parent) ROOTFILES.forEach(([f, gb]) => rows.push({ name: f, size: g(gb), file: 1 }));
+    else if (n.own > 0) rows.push({ name: n.files.toLocaleString("en-US") + " smaller files in this folder", size: n.own, agg: 1 });
+    rows.sort((a, b) => b.size - a.size);
+    for (const r of rows) {
+      const pct = 100 * r.size / total;
+      html += `<div class="srow" ${r.dir ? `data-dbl="${esc(r.dir.path)}"` : ""}>${icon(r.agg ? "files" : r.dir ? "folder" : "file", "ic")}<div class="nm"><div>${esc(r.name)}</div>${r.detail ? `<small>${esc(r.detail)}</small>` : ""}</div>
+        <div class="barcell"><div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div></div><div class="sz">${fmt(r.size)}<small>${pct >= 0.1 ? +pct.toFixed(1) + "%" : "<0.1%"}</small></div>
+        <div class="bt">${r.agg ? "" : `<button class="ibtn" data-act="explorer" aria-label="Show ${esc(r.name)} in File Explorer">${icon("open")}</button>`}${r.dir ? `<button class="ibtn" data-act="drill" data-path="${esc(r.dir.path)}" aria-label="Open ${esc(r.name)}">${icon("chev")}</button>` : ""}</div></div>`;
+    }
+  } else {
+    const total = sizeOf(S.tree);
+    html += `<div class="pathbar">Largest files on C:</div>`;
+    for (const [p, gb] of BIGFILES) {
+      const moved = S.moves.some(mv => mv.moved && p.toLowerCase().startsWith(mv.path.toLowerCase() + "\\"));
+      if (moved) continue;
+      const pct = 100 * g(gb) / total, i = p.lastIndexOf("\\");
+      html += `<div class="srow">${icon("file", "ic")}<div class="nm"><div>${esc(p.slice(i + 1))}</div><small>${esc(p.slice(0, i))}</small></div>
+        <div class="barcell"><div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div></div><div class="sz">${fmt(g(gb))}<small>${+pct.toFixed(1)}%</small></div>
+        <div class="bt"><button class="ibtn" data-act="explorer" aria-label="Show in File Explorer">${icon("open")}</button></div></div>`;
+    }
+  }
+  html += `<div class="toast" role="status">${esc(S.spaceNote)}</div></div>`;
+  keepScroll(() => P.innerHTML = html);
+}
+
+// ---------------------------------------------------------------- Startup and Updates
+function renderStartup() {
+  const on = S.startup.filter(x => x.on).length;
+  let html = `<div class="scroll"><div class="spacebar"><div class="ssum" style="font-size:14px">${on} of ${S.startup.length} programs start with Windows. Switching one off only stops it starting; nothing is uninstalled. Task Manager shows the same switches.</div><button class="wbtn" data-act="uninstall">Uninstall apps</button></div>`;
+  if (S.startupNote) html += `<div class="toast" role="status" style="margin-bottom:6px">${esc(S.startupNote)}</div>`;
+  S.startup.forEach((x, k) => {
+    html += `<div class="card item">${icon("app", "appic")}<div class="body"><div class="name">${esc(x.name)} <span class="kind">${esc(x.source)}</span>${x.machine ? icon("shield", "shield") : ""}</div>
+      <div class="desc" style="color:#d6d6d6">${esc(x.pub)}</div><div class="desc">${esc(x.cmd)}</div></div>
+      <input type="checkbox" class="toggle" role="switch" data-act="startup" data-k="${k}" ${x.on ? "checked" : ""} aria-label="${esc(x.name)} starts with Windows"></div>`;
+  });
+  keepScroll(() => P.innerHTML = html + "</div>");
+}
+function renderUpdates() {
+  const left = S.updates.filter(u => !u.done), ticked = left.filter(u => u.on);
+  const sum = S.updating ? "Updating\u2026 installers may ask for admin permission." : !left.length ? "Everything is up to date."
+    : `${left.length} apps have newer versions. ` + (ticked.length ? `${ticked.length} ticked.` : "Tick the ones you want, then press Update ticked.");
+  let html = `<div class="scroll"><div class="spacebar"><div class="ssum" style="font-size:14px">${esc(sum)}</div>
+    <button class="wbtn" data-act="tickall" ${S.updating || !left.length ? "disabled" : ""}>Tick all</button><button class="wbtn" data-act="recheckupd" ${S.updating ? "disabled" : ""}>Check again</button>
+    <button class="wbtn acc" data-act="update" ${S.updating || !ticked.length ? "disabled" : ""}>Update ticked</button></div>`;
+  S.updates.forEach((u, k) => {
+    html += `<div class="card item"><input type="checkbox" class="cb" data-act="utick" data-k="${k}" ${u.on ? "checked" : ""} ${u.done || S.updating ? "disabled" : ""} aria-label="${esc(u.name)}">
+      <div class="body"><div class="name">${esc(u.name)}</div><div class="desc">${esc(u.id)}  (winget)</div>${u.status ? `<div class="status ${u.tone}">${esc(u.status)}</div>` : ""}</div>
+      <div class="ver">${esc(u.cur)}  \u2192  ${esc(u.avail)}</div></div>`;
+  });
+  keepScroll(() => P.innerHTML = html + "</div>");
+}
+async function doUpdates() {
+  const chosen = S.updates.filter(u => u.on && !u.done);
+  S.updating = true; chosen.forEach(u => { u.status = "Waiting\u2026"; u.tone = "neutral"; }); renderUpdates();
+  for (const u of chosen) {
+    u.status = "Updating\u2026"; renderUpdates(); await sleep(900);
+    u.done = true; u.on = false; u.status = `Updated to ${u.avail}.`; u.tone = "good"; renderUpdates();
+  }
+  S.updating = false; renderUpdates();
+}
+
+// ---------------------------------------------------------------- events
+document.querySelector(".tabs").addEventListener("click", e => {
+  const b = e.target.closest("button[data-tab]"); if (!b) return;
+  S.tab = b.dataset.tab; render();
+});
+document.querySelector(".tabs").addEventListener("keydown", e => {
+  if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+  const tabs = [...document.querySelectorAll(".tabs button")], i = tabs.findIndex(t => t.dataset.tab === S.tab);
+  const n = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+  S.tab = n.dataset.tab; render(); n.focus();
+});
+P.addEventListener("input", e => { if (e.target.id === "goal") S.goal = e.target.value; });
+P.addEventListener("keydown", e => { if (e.target.id === "goal" && e.key === "Enter") makePlan(); });
+P.addEventListener("dblclick", e => {
+  const r = e.target.closest("[data-dbl]"); if (!r || e.target.closest("button")) return;
+  const n = findNode(S.tree, r.dataset.dbl); if (n) { S.node = n; S.spaceNote = ""; renderSpace(); P.querySelector(".scroll").scrollTop = 0; }
+});
+P.addEventListener("change", e => {
+  const t = e.target, act = t.dataset.act;
+  if (act === "tick") { S.clean[+t.dataset.i].on = t.checked; document.getElementById("cleanSum").textContent = cleanSummary(); P.querySelector('[data-act="clean"]').disabled = !S.clean.some(r => r.on && !r.done); }
+  else if (act === "weekly") S.weekly = t.checked;
+  else if (act === "steptick") S.plan[+t.dataset.k].on = t.checked;
+  else if (act === "view") { S.view = t.value; S.spaceNote = ""; renderSpace(); }
+  else if (act === "startup") { S.startup[+t.dataset.k].on = t.checked; S.startupNote = ""; refocus(t, renderStartup); }
+  else if (act === "utick") { S.updates[+t.dataset.k].on = t.checked; refocus(t, renderUpdates); }
+});
+// Re-render, then put keyboard focus back on the same control.
+function refocus(t, fn) {
+  const sel = `[data-act="${t.dataset.act}"][data-k="${t.dataset.k}"]`;
+  fn();
+  const el = P.querySelector(sel); if (el) el.focus();
+}
+P.addEventListener("click", e => {
+  const b = e.target.closest("button[data-act]"); if (!b || b.disabled) return;
+  const act = b.dataset.act;
+  if (act === "clean") doClean(S.clean.filter(r => r.on && !r.done));
+  else if (act === "rescan") { S.clean.forEach(r => { if (!r.done) { r.status = null; } }); renderClean(); }
+  else if (act === "closeclean") closeClean(S.clean[+b.dataset.i]);
+  else if (act === "plan") makePlan();
+  else if (act === "doplan") doPlan();
+  else if (act === "move") doMove(S.moves[+b.dataset.i]);
+  else if (act === "point") { const s = S.broken.splice(+b.dataset.k, 1)[0]; S.shortcutNote = `${s.name} now opens ${s.suggestion}. `; renderStorage(); }
+  else if (act === "recycle") { const n = S.broken.filter(s => !s.suggestion).length; S.broken = S.broken.filter(s => s.suggestion); S.shortcutNote = `Moved ${n} broken shortcut(s) to the Recycle Bin. `; renderStorage(); }
+  else if (act === "recheck") { S.shortcutNote = ""; renderStorage(); }
+  else if (act === "up") { if (S.node.parent) { S.node = S.node.parent; S.spaceNote = ""; renderSpace(); } }
+  else if (act === "drill") { S.node = findNode(S.tree, b.dataset.path) || S.node; S.spaceNote = ""; renderSpace(); P.querySelector(".scroll").scrollTop = 0; }
+  else if (act === "explorer") { S.spaceNote = "In Sweep, this button opens File Explorer at that folder or file."; renderSpace(); }
+  else if (act === "uninstall") { S.startupNote = "In Sweep, this opens Installed apps in Windows Settings."; renderStartup(); }
+  else if (act === "tickall") { const open = S.updates.filter(u => !u.done), all = open.every(u => u.on); open.forEach(u => u.on = !all); renderUpdates(); }
+  else if (act === "recheckupd") { S.updates.forEach(u => { if (!u.done) u.status = null; }); renderUpdates(); }
+  else if (act === "update") doUpdates();
+});
+document.getElementById("resetBtn").addEventListener("click", () => { S = fresh(); render(); });
+
+// ---------------------------------------------------------------- static sections
+const PILL = { yes: ["p-yes", "Yes"], no: ["p-no", "No"], paid: ["p-paid", "Paid"], part: ["p-part", "Partly"] };
+document.getElementById("cmpBody").innerHTML = COMPARE.map(([what, ...cells]) =>
+  `<tr><th scope="row">${esc(what)}</th>${cells.map((c, k) => { const [kind, text] = Array.isArray(c) ? c : [c, null]; const [cls, word] = PILL[kind];
+    return `<td${k === 0 ? ' class="sweep"' : ""}><span class="pill ${cls}">${esc(text || word)}</span></td>`; }).join("")}</tr>`).join("");
+document.getElementById("faqList").innerHTML = FAQ.map(([q, a]) => `<details><summary>${esc(q)}</summary><div class="a">${a}</div></details>`).join("");
+document.getElementById("cliBody").innerHTML = CLI.map(([c, d]) => `<tr><th scope="row" style="width:42%"><code>${c}</code></th><td>${d}</td></tr>`).join("");
+
+S = fresh();
+render();
+</script>
+</body>
+</html>

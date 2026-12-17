@@ -1,0 +1,12 @@
+# Build output
+src/bin/
+src/obj/
+app/
+dist/
+out/
+*.user
+
+# Written next to the exe at run time
+settings.json
+sweep.log
+moves.json
