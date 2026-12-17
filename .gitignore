@@ -10,3 +10,7 @@ out/
 settings.json
 sweep.log
 moves.json
+
+# Local tool settings (contain paths from this PC)
+.claude/
+.impeccable/
